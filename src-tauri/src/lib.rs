@@ -3,6 +3,7 @@ use std::fs::{self, File, OpenOptions};
 use std::hash::{Hash, Hasher};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -10,10 +11,11 @@ use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::{Deserialize, Serialize};
 use tauri::webview::WebviewWindow;
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, Manager, Theme, WebviewUrl, WebviewWindowBuilder,
-    WindowEvent,
+    AppHandle, Emitter, LogicalPosition, Manager, PhysicalPosition, Theme, UserAttentionType,
+    WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
+use tauri_plugin_window_state::StateFlags;
 
 mod update;
 
@@ -48,6 +50,7 @@ struct AppState {
     route: Mutex<()>,
     last_write: Mutex<HashMap<PathBuf, Instant>>,
     watcher: Mutex<Option<RecommendedWatcher>>,
+    started: AtomicBool,
 }
 
 impl AppState {
@@ -62,6 +65,7 @@ impl AppState {
             route: Mutex::new(()),
             last_write: Mutex::new(HashMap::new()),
             watcher: Mutex::new(None),
+            started: AtomicBool::new(false),
         }
     }
 }
@@ -179,6 +183,130 @@ fn allow_path(app: &AppHandle, path: &Path) {
     }
 }
 
+fn rects_overlap(ax: i32, ay: i32, aw: i32, ah: i32, bx: i32, by: i32, bw: i32, bh: i32) -> bool {
+    aw > 0
+        && ah > 0
+        && bw > 0
+        && bh > 0
+        && ax < bx.saturating_add(bw)
+        && ax.saturating_add(aw) > bx
+        && ay < by.saturating_add(bh)
+        && ay.saturating_add(ah) > by
+}
+
+fn window_is_off_screen(window: &WebviewWindow) -> bool {
+    let Ok(pos) = window.outer_position() else {
+        return false;
+    };
+    let Ok(size) = window.outer_size() else {
+        return false;
+    };
+    let Ok(monitors) = window.available_monitors() else {
+        return false;
+    };
+    if monitors.is_empty() {
+        return false;
+    }
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let chrome = ((40.0 * scale).ceil() as i32).max(24);
+    let width = size.width as i32;
+    let height = chrome.min(size.height as i32);
+    !monitors.iter().any(|monitor| {
+        let origin = monitor.position();
+        let extent = monitor.size();
+        rects_overlap(
+            pos.x,
+            pos.y,
+            width,
+            height,
+            origin.x,
+            origin.y,
+            extent.width as i32,
+            extent.height as i32,
+        )
+    })
+}
+
+fn target_monitor(window: &WebviewWindow) -> Option<tauri::Monitor> {
+    let monitors = window.available_monitors().ok()?;
+    if let Ok(cursor) = window.cursor_position() {
+        let cx = cursor.x.round() as i32;
+        let cy = cursor.y.round() as i32;
+        if let Some(found) = monitors.iter().find(|monitor| {
+            let origin = monitor.position();
+            let extent = monitor.size();
+            rects_overlap(
+                cx,
+                cy,
+                1,
+                1,
+                origin.x,
+                origin.y,
+                extent.width as i32,
+                extent.height as i32,
+            )
+        }) {
+            return Some(found.clone());
+        }
+    }
+    window
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| monitors.into_iter().next())
+}
+
+fn center_on_monitor(window: &WebviewWindow, monitor: &tauri::Monitor) {
+    let _ = window.unmaximize();
+    let origin = monitor.position();
+    let extent = monitor.size();
+    let Ok(size) = window.outer_size() else {
+        let _ = window.center();
+        return;
+    };
+    let x = origin.x + (extent.width as i32 - size.width as i32) / 2;
+    let y = origin.y + (extent.height as i32 - size.height as i32) / 2;
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+fn clamp_window_to_screens(window: &WebviewWindow) {
+    if !window_is_off_screen(window) {
+        return;
+    }
+    if let Some(monitor) = target_monitor(window) {
+        center_on_monitor(window, &monitor);
+    } else {
+        let _ = window.unmaximize();
+        let _ = window.center();
+    }
+}
+
+fn finish_reveal(window: &WebviewWindow) {
+    let _ = window.unminimize();
+    let _ = window.show();
+    clamp_window_to_screens(window);
+    #[cfg(target_os = "macos")]
+    {
+        let _ = window.app_handle().show();
+    }
+    let _ = window.set_focus();
+    let _ = window.request_user_attention(Some(UserAttentionType::Informational));
+}
+
+fn reveal_window(window: &WebviewWindow) {
+    finish_reveal(window);
+    // tao's set_focus is a no-op until the window is visible; window-state can
+    // also re-apply a saved position after the first pass.
+    let delayed = window.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(120));
+        let handle = delayed.app_handle().clone();
+        let _ = handle.run_on_main_thread(move || {
+            finish_reveal(&delayed);
+        });
+    });
+}
+
 fn window_for_path(app: &AppHandle, path: &Path) -> Option<WebviewWindow> {
     let key = path.to_string_lossy().to_string();
     let state = app.state::<AppState>();
@@ -198,9 +326,16 @@ fn remember_path(app: &AppHandle, label: &str, path: &Path) {
     }
 }
 
+fn path_for_label(app: &AppHandle, label: &str) -> Option<String> {
+    let state = app.state::<AppState>();
+    let map = state.open_paths.lock().ok()?;
+    map.iter()
+        .find_map(|(path, existing)| (existing == label).then(|| path.clone()))
+}
+
 fn create_document_window(app: &AppHandle, path: &Path) -> Result<(), String> {
     if let Some(existing) = window_for_path(app, path) {
-        let _ = existing.set_focus();
+        reveal_window(&existing);
         return Ok(());
     }
     let mut label = window_label_for(path);
@@ -215,31 +350,35 @@ fn create_document_window(app: &AppHandle, path: &Path) -> Result<(), String> {
     }
 
     allow_path(app, path);
-    let path_text = path.to_string_lossy();
-    let encoded = urlencoding::encode(&path_text);
     let title = path
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or("MD File Reader");
 
-    WebviewWindowBuilder::new(
-        app,
-        &label,
-        WebviewUrl::App(format!("index.html?file={encoded}").into()),
-    )
-    .title(title)
-    .inner_size(1180.0, 840.0)
-    .min_inner_size(720.0, 520.0)
-    .hidden_title(true)
-    .title_bar_style(tauri::TitleBarStyle::Overlay)
-    .traffic_light_position(LogicalPosition::new(16.0, 18.0))
-    .center()
-    .build()
-    .map_err(|err| err.to_string())?;
-
+    // Bind the path before the webview starts loading. Tauri treats anything other
+    // than a bare "index.html" App URL as a relative join, so the file is delivered
+    // through register_window / open-file instead of a query string.
     remember_path(app, &label, path);
     if let Ok(mut occupied) = app.state::<AppState>().occupied.lock() {
-        occupied.insert(label);
+        occupied.insert(label.clone());
+    }
+
+    WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
+        .title(title)
+        .inner_size(1180.0, 840.0)
+        .min_inner_size(720.0, 520.0)
+        .hidden_title(true)
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .traffic_light_position(LogicalPosition::new(16.0, 18.0))
+        .center()
+        .build()
+        .map_err(|err| {
+            forget_window(app, &label);
+            err.to_string()
+        })?;
+
+    if let Some(created) = app.get_webview_window(&label) {
+        reveal_window(&created);
     }
 
     Ok(())
@@ -275,7 +414,7 @@ fn deliver_files(app: &AppHandle, files: Vec<PathBuf>) {
     let mut remaining = Vec::new();
     for path in files {
         if let Some(existing) = window_for_path(app, &path) {
-            let _ = existing.set_focus();
+            reveal_window(&existing);
             continue;
         }
         remaining.push(path);
@@ -292,6 +431,7 @@ fn deliver_files(app: &AppHandle, files: Vec<PathBuf>) {
                 occupied.insert(label.clone());
             }
             remember_path(app, &label, &first);
+            reveal_window(&blank);
             let _ = app.emit_to(
                 label.as_str(),
                 "open-file",
@@ -305,7 +445,12 @@ fn deliver_files(app: &AppHandle, files: Vec<PathBuf>) {
     }
 
     if app.webview_windows().is_empty() {
-        if let Ok(mut pending) = app.state::<AppState>().pending.lock() {
+        let started = app.state::<AppState>().started.load(Ordering::Relaxed);
+        if started {
+            for path in remaining {
+                let _ = create_document_window(app, &path);
+            }
+        } else if let Ok(mut pending) = app.state::<AppState>().pending.lock() {
             pending.extend(remaining);
         }
         return;
@@ -412,8 +557,19 @@ fn forget_window(app: &AppHandle, label: &str) {
 #[tauri::command]
 fn register_window(app: AppHandle, window: WebviewWindow) -> Vec<String> {
     let label = window.label().to_string();
+    app.state::<AppState>()
+        .started
+        .store(true, Ordering::Relaxed);
+    clamp_window_to_screens(&window);
     if let Ok(mut ready) = app.state::<AppState>().ready.lock() {
         ready.insert(label.clone());
+    }
+
+    if let Some(path) = path_for_label(&app, &label) {
+        if let Ok(mut occupied) = app.state::<AppState>().occupied.lock() {
+            occupied.insert(label);
+        }
+        return vec![path];
     }
 
     let state = app.state::<AppState>();
@@ -713,7 +869,11 @@ fn set_native_theme(app: AppHandle, night: bool) {
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::VISIBLE)
+                .build(),
+        )
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             let files = argv
                 .into_iter()
@@ -747,19 +907,27 @@ pub fn run() {
             update::check_for_update
         ])
         .on_window_event(|window, event| {
-            if let WindowEvent::Destroyed = event {
-                let label = window.label().to_string();
-                let app = window.app_handle().clone();
-                forget_window(&app, &label);
-                let quitting = app
-                    .state::<AppState>()
-                    .quitting
-                    .lock()
-                    .map(|flag| *flag)
-                    .unwrap_or(false);
-                if quitting && !has_dirty(&app) {
-                    app.exit(0);
+            match event {
+                WindowEvent::Focused(true) => {
+                    if let Some(webview) = window.app_handle().get_webview_window(window.label()) {
+                        clamp_window_to_screens(&webview);
+                    }
                 }
+                WindowEvent::Destroyed => {
+                    let label = window.label().to_string();
+                    let app = window.app_handle().clone();
+                    forget_window(&app, &label);
+                    let quitting = app
+                        .state::<AppState>()
+                        .quitting
+                        .lock()
+                        .map(|flag| *flag)
+                        .unwrap_or(false);
+                    if quitting && !has_dirty(&app) {
+                        app.exit(0);
+                    }
+                }
+                _ => {}
             }
         })
         .setup(|app| {
@@ -796,6 +964,28 @@ pub fn run() {
                 .filter_map(|url| url.to_file_path().ok())
                 .collect();
             queue_or_open(app, files);
+        }
+        #[cfg(target_os = "macos")]
+        tauri::RunEvent::Reopen {
+            has_visible_windows,
+            ..
+        } => {
+            if has_visible_windows {
+                for (_, window) in app.webview_windows() {
+                    reveal_window(&window);
+                }
+            } else {
+                let pending = if let Ok(mut pending) = app.state::<AppState>().pending.lock() {
+                    pending.drain(..).collect::<Vec<_>>()
+                } else {
+                    Vec::new()
+                };
+                if pending.is_empty() {
+                    let _ = open_blank_window(app.clone());
+                } else {
+                    deliver_files(app, pending);
+                }
+            }
         }
         _ => {}
     });
@@ -840,5 +1030,12 @@ mod tests {
             "welcome"
         );
         let _ = fs::remove_file(&note);
+    }
+
+    #[test]
+    fn offscreen_rects_do_not_overlap() {
+        assert!(!super::rects_overlap(-964, -1050, 1920, 969, 0, 0, 1470, 956));
+        assert!(super::rects_overlap(80, 60, 1180, 840, 0, 0, 1470, 956));
+        assert!(super::rects_overlap(1920, 0, 1180, 840, 1920, 0, 1920, 1080));
     }
 }

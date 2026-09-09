@@ -120,7 +120,11 @@ function buildDecorations(view: EditorView): DecorationSet {
     add(link.from, link.to, Decoration.mark({ class: "md-link md-wiki" }));
   }
 
-  return Decoration.set(ranges, true);
+  try {
+    return Decoration.set(ranges, true);
+  } catch {
+    return Decoration.none;
+  }
 }
 
 export const livePreview = ViewPlugin.fromClass(

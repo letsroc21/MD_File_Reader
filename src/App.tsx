@@ -39,7 +39,14 @@ function fileName(path: string | null) {
 function queryFile() {
   const params = new URLSearchParams(window.location.search);
   const file = params.get("file");
-  return file ? decodeURIComponent(file) : null;
+  if (!file) {
+    return null;
+  }
+  try {
+    return decodeURIComponent(file);
+  } catch {
+    return file;
+  }
 }
 
 function readStoredView(): ViewMode {
@@ -103,26 +110,30 @@ export default function App() {
       await openInNewWindow(nextPath);
       return;
     }
-    const doc = await readDocument(nextPath);
-    setPath(doc.path);
-    pathRef.current = doc.path;
-    setText(doc.text);
-    textRef.current = doc.text;
-    setLineEnding(doc.lineEnding);
-    setTrailingNewline(doc.trailingNewline);
-    setDirty(false);
-    dirtyRef.current = false;
-    setSaveState("saved");
-    setDocId((id) => id + 1);
-    setDiskBanner(false);
-    setWindowDirty(false).catch(() => undefined);
-    setWindowPath(doc.path).catch(() => undefined);
     try {
-      getCurrentWindow().setTitle(fileName(doc.path)).catch(() => undefined);
-    } catch {
-      /* not in Tauri */
+      const doc = await readDocument(nextPath);
+      setPath(doc.path);
+      pathRef.current = doc.path;
+      setText(doc.text);
+      textRef.current = doc.text;
+      setLineEnding(doc.lineEnding);
+      setTrailingNewline(doc.trailingNewline);
+      setDirty(false);
+      dirtyRef.current = false;
+      setSaveState("saved");
+      setDocId((id) => id + 1);
+      setDiskBanner(false);
+      setWindowDirty(false).catch(() => undefined);
+      setWindowPath(doc.path).catch(() => undefined);
+      try {
+        getCurrentWindow().setTitle(fileName(doc.path)).catch(() => undefined);
+      } catch {
+        /* not in Tauri */
+      }
+      await watchFile(doc.path);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : String(error));
     }
-    await watchFile(doc.path);
   }, [hasDocument]);
 
   const openNote = useCallback(async (target: string) => {
@@ -290,13 +301,9 @@ export default function App() {
       if (cancelled) {
         return;
       }
-      const fromQuery = queryFile();
-      if (fromQuery) {
-        await loadPathRef.current(fromQuery, true);
-        return;
-      }
-      if (files.length) {
-        await loadPathRef.current(files[0], true);
+      const toOpen = files[0] || queryFile();
+      if (toOpen) {
+        await loadPathRef.current(toOpen, true);
       }
     })().catch(() => undefined);
 
