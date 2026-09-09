@@ -6,7 +6,15 @@
     <title>MD File Reader</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">Starting…</div>
+    <script>
+      window.addEventListener("error", function (event) {
+        var root = document.getElementById("root");
+        if (root && !window.__mdAppStarted) {
+          root.textContent = String((event && event.message) || event.error || "Failed to start");
+        }
+      });
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

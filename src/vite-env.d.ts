@@ -15,6 +15,7 @@ type SaveResult = {
 } | null;
 
 interface Window {
+  __mdAppStarted?: boolean;
   mdApi: {
     openFile: () => Promise<OpenedFile | null>;
     readFile: (filePath: string) => Promise<OpenedFile>;

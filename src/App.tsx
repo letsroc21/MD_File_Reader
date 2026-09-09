@@ -50,9 +50,13 @@ function queryFile() {
 }
 
 function readStoredView(): ViewMode {
-  const saved = localStorage.getItem(VIEW_KEY);
-  if (saved === "live" || saved === "source" || saved === "reading") {
-    return saved;
+  try {
+    const saved = localStorage.getItem(VIEW_KEY);
+    if (saved === "live" || saved === "source" || saved === "reading") {
+      return saved;
+    }
+  } catch {
+    // ignore
   }
   return "live";
 }

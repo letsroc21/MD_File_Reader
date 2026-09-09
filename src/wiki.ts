@@ -83,6 +83,9 @@ export function markdownItWikiLinks(md: WikiMarkdownIt) {
     if (!target) {
       return false;
     }
+    // markdown-it throws if a rule returns true without advancing pos,
+    // including during silent probes.
+    state.pos = close + 2;
     if (silent) {
       return true;
     }
@@ -93,7 +96,6 @@ export function markdownItWikiLinks(md: WikiMarkdownIt) {
     const text = state.push("text", "", 0);
     text.content = alias;
     state.push("link_close", "a", -1);
-    state.pos = close + 2;
     return true;
   });
 }

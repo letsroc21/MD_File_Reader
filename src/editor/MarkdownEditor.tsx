@@ -40,54 +40,59 @@ export default function MarkdownEditor({ initialText, mode, onChange, onOpenNote
       return;
     }
 
-    const view = new EditorView({
-      state: EditorState.create({
-        doc: initialText,
-        extensions: [
-          history(),
-          markdown(),
-          lineNumbers(),
-          placeholder("Start writing Markdown…"),
-          keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-          markdownShortcuts,
-          wikiClickHandler((target) => onOpenNoteRef.current?.(target), () => modeRef.current),
-          syntaxHighlighting(markdownHighlight),
-          EditorView.lineWrapping,
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged) {
-              onChangeRef.current(update.state.doc.toString());
-            }
-          }),
-          EditorView.theme({
-            "&": {
-              height: "100%",
-              background: "transparent",
-              color: "var(--ink)",
-              fontSize: "16px",
-            },
-            ".cm-scroller": {
-              fontFamily: "var(--serif)",
-              lineHeight: "1.65",
-            },
-            ".cm-content": { padding: "28px 8px 48px" },
-            ".cm-gutters": {
-              background: "transparent",
-              border: "none",
-              color: "var(--muted)",
-            },
-            "&.cm-focused": { outline: "none" },
-          }),
-          previewConf.current.of(mode === "live" ? [livePreview, livePreviewTheme] : []),
-        ],
-      }),
-      parent: parentRef.current,
-    });
+    try {
+      const view = new EditorView({
+        state: EditorState.create({
+          doc: initialText,
+          extensions: [
+            history(),
+            markdown(),
+            lineNumbers(),
+            placeholder("Start writing Markdown…"),
+            keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+            markdownShortcuts,
+            wikiClickHandler((target) => onOpenNoteRef.current?.(target), () => modeRef.current),
+            syntaxHighlighting(markdownHighlight),
+            EditorView.lineWrapping,
+            EditorView.updateListener.of((update) => {
+              if (update.docChanged) {
+                onChangeRef.current(update.state.doc.toString());
+              }
+            }),
+            EditorView.theme({
+              "&": {
+                height: "100%",
+                background: "transparent",
+                color: "var(--ink)",
+                fontSize: "16px",
+              },
+              ".cm-scroller": {
+                fontFamily: "var(--serif)",
+                lineHeight: "1.65",
+              },
+              ".cm-content": { padding: "28px 8px 48px" },
+              ".cm-gutters": {
+                background: "transparent",
+                border: "none",
+                color: "var(--muted)",
+              },
+              "&.cm-focused": { outline: "none" },
+            }),
+            previewConf.current.of(mode === "live" ? [livePreview, livePreviewTheme] : []),
+          ],
+        }),
+        parent: parentRef.current,
+      });
 
-    viewRef.current = view;
-    return () => {
-      view.destroy();
-      viewRef.current = null;
-    };
+      viewRef.current = view;
+      return () => {
+        view.destroy();
+        viewRef.current = null;
+      };
+    } catch (error) {
+      parentRef.current.textContent = initialText || String(error);
+      return undefined;
+    }
     // Recreate only when a new document is loaded (parent should set key).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

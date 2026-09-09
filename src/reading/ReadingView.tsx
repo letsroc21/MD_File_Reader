@@ -47,8 +47,19 @@ type ReadingViewProps = {
 };
 
 export default function ReadingView({ text, filePath, onOpenNote }: ReadingViewProps) {
-  const rendered = resolveImages(md.render(text || "<p><em>Nothing to preview.</em></p>"), filePath);
-  const html = DOMPurify.sanitize(rendered, PURIFY_CONFIG);
+  let html = "";
+  try {
+    const rendered = resolveImages(md.render(text || "<p><em>Nothing to preview.</em></p>"), filePath);
+    html = DOMPurify.sanitize(rendered, PURIFY_CONFIG);
+  } catch (error) {
+    const message = String(error instanceof Error ? error.message : error)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;");
+    const source = (text || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;");
+    html = `<p><code>${message}</code></p><pre>${source}</pre>`;
+  }
 
   function handleClick(event: MouseEvent<HTMLElement>) {
     const anchor = (event.target as HTMLElement | null)?.closest("a");
