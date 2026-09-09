@@ -136,6 +136,34 @@ body.is-mac .chrome {
   color: var(--muted);
 }
 
+.app-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.title-update {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.title-update:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.title-update:disabled {
+  opacity: 0.55;
+}
+
 .file-name {
   display: flex;
   align-items: center;

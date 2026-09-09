@@ -413,7 +413,12 @@ export default function App() {
     <div className={`app view-${view}`}>
       <header className="chrome" data-tauri-drag-region="deep">
         <div className="chrome-title">
-          <span className="app-name">MD File Reader</span>
+          <span className="app-name-row">
+            <span className="app-name">MD File Reader</span>
+            <button type="button" className="title-update" onClick={handleCheckUpdates} disabled={checkingUpdate}>
+              {checkingUpdate ? "Checking…" : "Updates"}
+            </button>
+          </span>
           <span className="file-name">
             {fileName(path)}
             <span className={`save-pill save-${saveState}`}>
@@ -426,9 +431,6 @@ export default function App() {
           <button type="button" onClick={handleOpen}>Open</button>
           <button type="button" onClick={() => save(false)}>Save</button>
           <button type="button" onClick={handlePrint}>Print</button>
-          <button type="button" onClick={handleCheckUpdates} disabled={checkingUpdate}>
-            {checkingUpdate ? "Checking…" : "Updates"}
-          </button>
           <div className="mode-switch" role="group" aria-label="View mode">
             <button type="button" className={view === "live" ? "is-active" : ""} onClick={() => setView("live")}>Live</button>
             <button type="button" className={view === "source" ? "is-active" : ""} onClick={() => setView("source")}>Source</button>

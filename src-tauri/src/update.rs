@@ -8,6 +8,19 @@ const GIT_SHA: &str = env!("GIT_SHA");
 const GIT_DIRTY: &str = env!("GIT_DIRTY");
 const GIT_REMOTE: &str = env!("GIT_REMOTE");
 
+pub fn version() -> &'static str {
+    VERSION
+}
+
+pub fn build_label() -> String {
+    let sha = short_sha(GIT_SHA);
+    if is_dirty() {
+        format!("{sha}*")
+    } else {
+        sha.to_string()
+    }
+}
+
 #[derive(Deserialize)]
 struct GithubCommit {
     sha: String,
@@ -126,7 +139,7 @@ pub async fn check_for_update(app: AppHandle, window: WebviewWindow) -> Result<(
             &window,
             format!(
                 "This build is {VERSION} ({sha}). It doesn’t know which GitHub repo to check.",
-                sha = short_sha(GIT_SHA)
+                sha = build_label()
             ),
         );
         return Ok(());
@@ -150,7 +163,7 @@ pub async fn check_for_update(app: AppHandle, window: WebviewWindow) -> Result<(
             &window,
             format!(
                 "You’re up to date with GitHub.\n\nThis install is {VERSION} ({sha}).{extra}\n\nTo pick up local code changes, rebuild and copy the app to /Applications.",
-                sha = short_sha(local)
+                sha = build_label()
             ),
         );
         return Ok(());
@@ -173,7 +186,7 @@ pub async fn check_for_update(app: AppHandle, window: WebviewWindow) -> Result<(
         let summary = first_line(&latest.commit.message);
         let mut message = format!(
             "GitHub has a newer commit than this install.\n\nThis install: {VERSION} ({local})\nGitHub: {remote} — {summary}\n\nThe Dock app does not update itself. Pull, rebuild, and copy the new .app to /Applications.",
-            local = short_sha(local),
+            local = build_label(),
             remote = short_sha(remote),
         );
         if ahead {
@@ -190,7 +203,7 @@ pub async fn check_for_update(app: AppHandle, window: WebviewWindow) -> Result<(
         &window,
         format!(
             "This install is ahead of GitHub ({local} vs {remote}).\n\nPush if you want GitHub to match, or open the repo.",
-            local = short_sha(local),
+            local = build_label(),
             remote = short_sha(remote),
         ),
     ) {

@@ -1,7 +1,7 @@
 {
   "name": "md-file-reader",
   "productName": "MD File Reader",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A local app for reading and writing Markdown files without opening an IDE.",
   "scripts": {
     "dev": "tauri dev",
