@@ -260,6 +260,10 @@ body.is-mac .chrome {
   padding: 28px 20px 48px;
 }
 
+.app.view-reading .workspace {
+  padding: 16px 16px 64px;
+}
+
 .workspace.view-split {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -454,6 +458,20 @@ body.is-mac .chrome {
   .workspace.view-split {
     grid-template-columns: 1fr;
   }
+
+  .reading-page {
+    padding: 28px 22px 56px;
+  }
+
+  .fm-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .reading-width-control {
+    right: 12px;
+    bottom: 12px;
+  }
 }
 
 .editor-page {
@@ -558,16 +576,199 @@ body.is-mac .chrome {
   background: var(--accent-soft);
 }
 
-.reading-page {
-  max-width: 780px;
+.reading-layout {
+  width: 100%;
+}
+
+.reading-shell {
+  width: 100%;
+  max-width: 1600px;
   margin: 0 auto;
-  padding: 48px 56px 72px;
+}
+
+.reading-page {
+  width: 100%;
+  padding: 40px 48px 72px;
   background: var(--paper);
   border: 1px solid var(--page-edge);
   box-shadow: var(--shadow);
   font-family: var(--serif);
   font-size: 19px;
   line-height: 1.65;
+}
+
+.reading-width-control {
+  position: fixed;
+  right: 18px;
+  bottom: 16px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--chrome);
+  box-shadow: var(--shadow);
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  backdrop-filter: blur(16px);
+}
+
+.reading-width-control input[type="range"] {
+  width: min(180px, 28vw);
+  accent-color: var(--accent);
+}
+
+.reading-width-value {
+  min-width: 4.5em;
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.front-matter {
+  margin: 0 0 28px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--desk) 55%, var(--paper));
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.front-matter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.front-matter-head button,
+.fm-reveal {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.front-matter-head button:hover,
+.fm-reveal:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.fm-reveal {
+  display: inline-flex;
+  margin-bottom: 24px;
+}
+
+.fm-grid {
+  display: grid;
+  gap: 8px 0;
+  margin: 0;
+}
+
+.fm-row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 11.5rem) minmax(0, 1fr);
+  gap: 8px 16px;
+  align-items: start;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+
+.fm-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.fm-grid dt {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.fm-grid dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--ink);
+}
+
+.fm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fm-chips li {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.fm-scalar {
+  word-break: break-word;
+}
+
+.fm-multiline {
+  display: block;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.fm-empty {
+  color: var(--muted);
+}
+
+.fm-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fm-nested {
+  padding: 4px 10px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.fm-nested .fm-row {
+  grid-template-columns: minmax(5.5rem, 8.5rem) minmax(0, 1fr);
+}
+
+.fm-raw {
+  margin: 0;
+  overflow-x: auto;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--source-bg);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
 }
 
 .reading-page a,
@@ -633,7 +834,10 @@ body.is-mac .chrome {
   .chrome,
   .banner,
   .theme-switch,
-  .mode-switch {
+  .mode-switch,
+  .reading-width-control,
+  .front-matter-head button,
+  .fm-reveal {
     display: none !important;
   }
 
@@ -641,6 +845,7 @@ body.is-mac .chrome {
     padding: 0;
   }
 
+  .reading-shell,
   .reading-page {
     box-shadow: none;
     border: 0;
