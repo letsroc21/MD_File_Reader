@@ -4,6 +4,14 @@ A small macOS app for reading and writing Markdown files. Double-click a `.md` f
 
 This is a Tauri 2 app. The editor keeps the **raw Markdown buffer** as the source of truth, so opening and saving without edits does not rewrite the file.
 
+## Test
+
+```bash
+npm run test:all
+```
+
+That typechecks the frontend, runs the Vitest suite, and runs the Rust unit tests.
+
 ## Run it
 
 You need Rust (`rustup`) and Xcode command-line tools.

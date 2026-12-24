@@ -24,4 +24,7 @@ export default defineConfig({
     emptyOutDir: true,
     chunkSizeWarningLimit: 900,
   },
+  test: {
+    environment: "jsdom",
+  },
 });

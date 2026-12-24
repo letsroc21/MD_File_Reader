@@ -3,16 +3,12 @@ import { invoke } from "@tauri-apps/api/core";
 export type DocumentFile = {
   path: string;
   text: string;
-  lineEnding: "lf" | "crlf" | string;
+  lineEnding: "lf" | "crlf" | "mixed" | string;
   trailingNewline: boolean;
 };
 
 export async function registerWindow() {
   return invoke<string[]>("register_window");
-}
-
-export async function takePendingFiles() {
-  return invoke<string[]>("take_pending_files");
 }
 
 export async function setWindowOccupied(occupied: boolean) {
@@ -37,6 +33,14 @@ export async function pickFile() {
 
 export async function pickSavePath(defaultName?: string) {
   return invoke<string | null>("pick_save_path", { defaultName });
+}
+
+export async function pickExportPath(defaultName?: string) {
+  return invoke<string | null>("pick_export_path", { defaultName });
+}
+
+export async function writeExport(path: string, contents: string) {
+  return invoke<void>("write_export", { path, contents });
 }
 
 export async function openInNewWindow(path: string) {
@@ -71,6 +75,10 @@ export async function clearRecent() {
   return invoke<void>("clear_recent");
 }
 
+export async function removeRecent(path: string) {
+  return invoke<void>("remove_recent", { path });
+}
+
 export async function watchFile(path: string) {
   return invoke<void>("watch_file", { path });
 }
@@ -85,4 +93,12 @@ export async function setNativeTheme(night: boolean) {
 
 export async function checkForUpdate() {
   return invoke<void>("check_for_update");
+}
+
+export async function openExternal(url: string) {
+  return invoke<void>("open_external", { url });
+}
+
+export async function revealInFinder(path: string) {
+  return invoke<void>("reveal_in_finder", { path });
 }

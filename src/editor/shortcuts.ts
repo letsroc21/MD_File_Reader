@@ -18,27 +18,30 @@ function wrapSelection(marker: string): StateCommand {
   };
 }
 
-function wrapLink(): StateCommand {
+function wrapLink(askUrl: () => Promise<string | null>): StateCommand {
   return ({ state, dispatch }) => {
-    const url = window.prompt("Link URL", "https://");
-    if (!url) {
-      return true;
-    }
-    const changes = state.changeByRange((range) => {
-      const selected = state.sliceDoc(range.from, range.to) || "link";
-      const insert = `[${selected}](${url})`;
-      return {
-        changes: { from: range.from, to: range.to, insert },
-        range: EditorSelection.cursor(range.from + insert.length),
-      };
+    void askUrl().then((url) => {
+      if (!url) {
+        return;
+      }
+      const changes = state.changeByRange((range) => {
+        const selected = state.sliceDoc(range.from, range.to) || "link";
+        const insert = `[${selected}](${url})`;
+        return {
+          changes: { from: range.from, to: range.to, insert },
+          range: EditorSelection.cursor(range.from + insert.length),
+        };
+      });
+      dispatch(state.update(changes, { userEvent: "input" }));
     });
-    dispatch(state.update(changes, { userEvent: "input" }));
     return true;
   };
 }
 
-export const markdownShortcuts = keymap.of([
-  { key: "Mod-b", run: wrapSelection("**") },
-  { key: "Mod-i", run: wrapSelection("*") },
-  { key: "Mod-k", run: wrapLink() },
-]);
+export function markdownShortcuts(askUrl: () => Promise<string | null>) {
+  return keymap.of([
+    { key: "Mod-b", run: wrapSelection("**") },
+    { key: "Mod-i", run: wrapSelection("*") },
+    { key: "Mod-k", run: wrapLink(askUrl) },
+  ]);
+}

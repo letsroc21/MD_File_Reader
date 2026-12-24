@@ -1,5 +1,6 @@
 export type WikiLink = {
   target: string;
+  heading: string;
   alias: string;
   from: number;
   to: number;
@@ -7,13 +8,14 @@ export type WikiLink = {
 
 const WIKI_RE = /!?\[\[([^\]\n]+?)\]\]/g;
 
-export function parseWikiInner(inner: string): { target: string; alias: string } {
+export function parseWikiInner(inner: string): { target: string; heading: string; alias: string } {
   const pipe = inner.indexOf("|");
   const rawTarget = (pipe >= 0 ? inner.slice(0, pipe) : inner).trim();
   const alias = (pipe >= 0 ? inner.slice(pipe + 1) : rawTarget).trim();
   const hash = rawTarget.indexOf("#");
   const target = (hash >= 0 ? rawTarget.slice(0, hash) : rawTarget).trim();
-  return { target, alias: alias || target };
+  const heading = (hash >= 0 ? rawTarget.slice(hash + 1) : "").trim();
+  return { target, heading, alias: alias || target };
 }
 
 export function findWikiLinks(text: string): WikiLink[] {
@@ -21,12 +23,13 @@ export function findWikiLinks(text: string): WikiLink[] {
   const re = new RegExp(WIKI_RE.source, "g");
   let match: RegExpExecArray | null;
   while ((match = re.exec(text))) {
-    const { target, alias } = parseWikiInner(match[1]);
+    const { target, heading, alias } = parseWikiInner(match[1]);
     if (!target) {
       continue;
     }
     links.push({
       target,
+      heading,
       alias,
       from: match.index,
       to: match.index + match[0].length,
@@ -79,7 +82,7 @@ export function markdownItWikiLinks(md: WikiMarkdownIt) {
     if (inner.includes("\n")) {
       return false;
     }
-    const { target, alias } = parseWikiInner(inner);
+    const { target, heading, alias } = parseWikiInner(inner);
     if (!target) {
       return false;
     }
@@ -90,9 +93,9 @@ export function markdownItWikiLinks(md: WikiMarkdownIt) {
       return true;
     }
     const open = state.push("link_open", "a", 1);
-    open.attrSet("href", "#");
+    open.attrSet("href", heading ? `#${heading}` : "#");
     open.attrSet("class", "wiki-link");
-    open.attrSet("data-wiki-target", target);
+    open.attrSet("data-wiki-target", heading ? `${target}#${heading}` : target);
     const text = state.push("text", "", 0);
     text.content = alias;
     state.push("link_close", "a", -1);
@@ -105,4 +108,21 @@ export function isLocalMarkdownHref(href: string) {
     return false;
   }
   return /\.(md|markdown|mdown|mkd|txt)$/i.test(href.split("#")[0]);
+}
+
+export function isExternalHref(href: string) {
+  return /^(https?:|mailto:)/i.test(href);
+}
+
+export function markdownLinkAt(text: string, pos: number): { href: string; from: number; to: number } | null {
+  const re = /!?\[([^\]]*)]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text))) {
+    const from = match.index;
+    const to = from + match[0].length;
+    if (pos >= from && pos < to) {
+      return { href: match[2], from, to };
+    }
+  }
+  return null;
 }

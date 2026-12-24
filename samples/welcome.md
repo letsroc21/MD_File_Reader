@@ -5,7 +5,7 @@ This is a sample Markdown file you can open in **MD File Reader**.
 ## What you can do
 
 - Open `.md` files and read them as rendered pages
-- Switch to **Edit** for a word-processor-style writing view
+- Switch between **Live**, **Source**, and **Reading**
 - Create a new file, write, and save it back as Markdown
 
 ## A small example
