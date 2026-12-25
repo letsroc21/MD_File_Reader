@@ -1,11 +1,11 @@
 [package]
 name = "md-file-reader"
-version = "0.2.0"
+version = "0.3.0"
 description = "A local app for reading and writing Markdown files"
 authors = ["you"]
 license = "MIT"
 edition = "2021"
-rust-version = "1.77.2"
+rust-version = "1.94"
 
 [lib]
 name = "app_lib"
@@ -24,4 +24,7 @@ tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2"
 notify = "7"
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tauri-plugin-process = "2"
+
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+tauri-plugin-updater = "2"

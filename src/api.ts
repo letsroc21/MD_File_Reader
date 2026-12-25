@@ -91,8 +91,8 @@ export async function setNativeTheme(night: boolean) {
   return invoke<void>("set_native_theme", { night });
 }
 
-export async function checkForUpdate() {
-  return invoke<void>("check_for_update");
+export async function checkForUpdate(silent = false) {
+  return invoke<void>("check_for_update", { silent });
 }
 
 export async function openExternal(url: string) {

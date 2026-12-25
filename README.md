@@ -27,7 +27,7 @@ npm run dev
 npm run dist
 ```
 
-That builds `src-tauri/target/release/bundle/macos/MD File Reader.app`. Copy it to `/Applications`.
+That builds `src-tauri/target/release/bundle/macos/MD File Reader.app`. Copy it to `/Applications`. Local signed builds use `~/.tauri/md-file-reader.key`.
 
 Then in Finder: select any `.md` file → **Get Info** → **Open with** → **MD File Reader** → **Change All**.
 
@@ -51,16 +51,10 @@ Wiki links (`[[Note]]`, `[[Note|alias]]`) open a Markdown file in the same folde
 
 ## Updates
 
-The Dock app is a copy of a build you installed into `/Applications`. It does not download a new `.app` by itself.
+Pushes to `main` run tests, then publish a signed GitHub Release with updater artifacts. The Dock app checks that release on launch and from **Updates**. If a newer version is available, it can download, install, and relaunch.
 
-**Updates** (or **Check for updates** on the start screen) looks at the latest commit on GitHub `main` and compares it with the commit baked into this install. If GitHub is ahead, it can open the repo. To actually update the Dock app, rebuild and replace it:
+The first updater-enabled build still has to be installed once by hand. After that, later releases can update the installed app.
 
-```bash
-npx tauri build --bundles app
-```
-
-Then copy the new `.app` over `/Applications/MD File Reader.app` and quit/relaunch.
-
-True auto-install (Sparkle-style) needs signed GitHub Releases and a Tauri updater keypair. This project does not do that yet because you currently ship by building locally.
+The signing private key stays in `~/.tauri/md-file-reader.key` and in the GitHub Actions secret `TAURI_SIGNING_PRIVATE_KEY`. Do not commit that key.
 
 `samples/fidelity.md` is the round-trip test file (front matter, tables, task lists, raw HTML, footnotes).

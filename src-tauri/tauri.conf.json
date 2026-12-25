@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "MD File Reader",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "identifier": "dev.mdfilereader.app",
   "build": {
     "frontendDist": "../dist",
@@ -39,7 +39,11 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg"],
+    "targets": [
+      "app",
+      "dmg"
+    ],
+    "createUpdaterArtifacts": true,
     "category": "public.app-category.productivity",
     "shortDescription": "Read and edit Markdown files",
     "icon": [
@@ -50,27 +54,47 @@
       "icons/icon.ico"
     ],
     "macOS": {
-      "minimumSystemVersion": "12.0"
+      "minimumSystemVersion": "12.0",
+      "signingIdentity": "-"
     },
     "fileAssociations": [
       {
-        "ext": ["md", "markdown", "mdown", "mkd"],
+        "ext": [
+          "md",
+          "markdown",
+          "mdown",
+          "mkd"
+        ],
         "name": "Markdown Document",
         "description": "Markdown document",
         "role": "Editor",
         "mimeType": "text/markdown",
         "rank": "Owner",
-        "contentTypes": ["net.daringfireball.markdown"]
+        "contentTypes": [
+          "net.daringfireball.markdown"
+        ]
       },
       {
-        "ext": ["txt"],
+        "ext": [
+          "txt"
+        ],
         "name": "Plain Text",
         "description": "Plain text document",
         "role": "Viewer",
         "mimeType": "text/plain",
         "rank": "Alternate",
-        "contentTypes": ["public.plain-text"]
+        "contentTypes": [
+          "public.plain-text"
+        ]
       }
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZBMTM2NjIyNjRBRDY1ODQKUldTRVphMWtJbVlUYXJ3UzkyZVdjR1hDVHp1UDYyanJvZy9La3JsWUlRL2hGMzZYWFFqbkFsYVoK",
+      "endpoints": [
+        "https://github.com/letsroc21/MD_File_Reader/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

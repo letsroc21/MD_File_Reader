@@ -668,7 +668,7 @@ fn add_recent_path(app: &AppHandle, path: String) -> Result<(), String> {
     Ok(())
 }
 
-fn has_dirty(app: &AppHandle) -> bool {
+pub(crate) fn has_dirty(app: &AppHandle) -> bool {
     app.state::<AppState>()
         .dirty
         .lock()
@@ -1178,6 +1178,7 @@ fn install_app_menu(app: &AppHandle) -> tauri::Result<()> {
         ],
     )?;
 
+    let updates_item = MenuItem::with_id(app, "check-updates", "Check for Updates…", true, None::<&str>)?;
     let help_menu = Submenu::with_id_and_items(
         app,
         HELP_SUBMENU_ID,
@@ -1186,6 +1187,7 @@ fn install_app_menu(app: &AppHandle) -> tauri::Result<()> {
         &[
             #[cfg(not(target_os = "macos"))]
             &PredefinedMenuItem::about(app, None, Some(about.clone()))?,
+            &updates_item,
         ],
     )?;
 
@@ -1271,6 +1273,7 @@ fn install_app_menu(app: &AppHandle) -> tauri::Result<()> {
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::VISIBLE)
@@ -1357,6 +1360,9 @@ pub fn run() {
                         .build(),
                 )?;
             }
+            #[cfg(desktop)]
+            app.handle()
+                .plugin(tauri_plugin_updater::Builder::new().build())?;
             install_app_menu(app.handle())?;
             for (_, window) in app.webview_windows() {
                 ensure_usable_window_size(&window);

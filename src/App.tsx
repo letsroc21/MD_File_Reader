@@ -579,6 +579,11 @@ export default function App() {
           case "reveal":
             await handleRevealRef.current();
             break;
+          case "check-updates":
+            await checkForUpdate().catch((error) => {
+              setErrorBanner(error instanceof Error ? error.message : String(error));
+            });
+            break;
           case "find":
             if (viewRef.current === "reading") {
               setView("live");
@@ -645,6 +650,7 @@ export default function App() {
         await loadPathRef.current(toOpen, true);
       }
       setBooting(false);
+      void checkForUpdate(true).catch(() => undefined);
     })().catch(() => {
       setBooting(false);
     });

@@ -6,3 +6,4 @@ release
 .vite
 src-tauri/target
 src-tauri/gen
+*.key
